@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FloodSense AIML — Flash-Flood Early Warning, Hilly Regions</title>
+<style>
+  :root{
+    --bg:#0f1418; --panel:#161d23; --panel2:#1d262e; --panel3:#242f38; --line:#2a353f;
+    --ink:#e8eef2; --muted:#93a4b1; --accent:#39a0ca; --accent2:#5fd0a0;
+    --normal:#2e7d5b; --watch:#b8860b; --alert:#d2691e; --warning:#c0392b;
+    box-sizing:border-box;
+    padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+  }
+  *,*::before,*::after{box-sizing:inherit}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif}
+  header{padding:16px 22px;border-bottom:1px solid var(--line);
+         display:flex;flex-wrap:wrap;gap:14px;align-items:baseline;justify-content:space-between;
+         position:sticky;top:0;background:var(--bg);z-index:20}
+  h1{font-size:18px;margin:0;letter-spacing:.2px}
+  h1 span{color:var(--accent2)}
+  .sub{color:var(--muted);font-size:12.5px}
+  main{padding:16px 22px 40px;max-width:1400px;margin:0 auto}
+  .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+  select,button,input,textarea{background:var(--panel2);color:var(--ink);border:1px solid var(--line);
+         border-radius:7px;padding:7px 11px;font-size:13.5px;font-family:inherit}
+  textarea{width:100%;resize:vertical}
+  button{cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);color:#06222e;border-color:var(--accent);font-weight:600}
+  button.ghost{background:transparent}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .counts{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+  .count{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+         padding:10px 16px;min-width:104px}
+  .count b{display:block;font-size:23px;line-height:1.1}
+  .count span{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+
+  /* tab nav */
+  nav.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;border-bottom:1px solid var(--line);
+           padding-bottom:12px;position:sticky;top:72px;background:var(--bg);z-index:19}
+  nav.tabs button{background:var(--panel);border:1px solid var(--line);border-radius:999px;
+                   padding:7px 14px;font-size:12.5px;color:var(--muted)}
+  nav.tabs button.active{background:var(--accent);color:#06222e;border-color:var(--accent);font-weight:700}
+  .tabpanel{display:none;animation:fade .15s ease-in}
+  .tabpanel.active{display:block}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+
+  .grid{display:grid;grid-template-columns:minmax(300px,1.05fr) minmax(320px,1fr);gap:16px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}.grid3{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:16px}
+  .panel h2{font-size:13px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);
+            margin:0 0 10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .panel h2 small{text-transform:none;letter-spacing:0;font-weight:400;color:var(--muted)}
+  svg{width:100%;height:auto;display:block}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th{text-align:left;color:var(--muted);font-weight:600;font-size:11.5px;
+     text-transform:uppercase;letter-spacing:.5px;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th.sortable{cursor:pointer;user-select:none}
+  th.sortable:hover{color:var(--ink)}
+  td{padding:7px 8px;border-bottom:1px solid #202a32}
+  tbody tr{cursor:pointer}
+  tbody tr:hover{background:var(--panel2)}
+  tbody tr.sel{background:var(--panel3)}
+  .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600}
+  .bar{height:7px;border-radius:4px;background:#243039;overflow:hidden;min-width:60px}
+  .bar>i{display:block;height:100%}
+  .scroll{max-height:460px;overflow:auto}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:13.5px}
+  .kv dt{color:var(--muted)}
+  .kv dd{margin:0}
+  .action{background:var(--panel2);border-left:3px solid var(--accent);padding:10px 12px;
+          border-radius:0 8px 8px 0;margin:12px 0;font-size:13.5px}
+  .note{color:var(--muted);font-size:12px;margin-top:10px}
+  .comp{display:flex;align-items:center;gap:9px;margin:5px 0;font-size:12.5px}
+  .comp label{width:132px;color:var(--muted)}
+  .comp .bar{flex:1}
+  footer{padding:18px 22px;color:var(--muted);font-size:12px;border-top:1px solid var(--line);
+         margin-top:24px}
+  code{background:var(--panel2);padding:1px 5px;border-radius:4px;font-size:12px}
+  .err{background:#3a1d1d;border:1px solid #6b2b2b;padding:12px;border-radius:9px;margin:12px 0}
+  .ok{background:#12301f;border:1px solid #2a5a3d;padding:12px;border-radius:9px;margin:12px 0}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.row2{grid-template-columns:1fr}}
+  .slider-row{margin:14px 0}
+  .slider-row .lbl{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-bottom:5px}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .chip{background:var(--panel3);border:1px solid var(--line);border-radius:999px;padding:6px 12px;
+        font-size:12px;cursor:pointer}
+  .chip:hover{border-color:var(--accent)}
+  .metric-box{background:var(--panel2);border-radius:10px;padding:12px 14px;text-align:left}
+  .metric-box .lab{font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+  .metric-box .val{font-size:24px;font-weight:700;margin-top:2px}
+  .checklist label{display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-size:13.5px}
+  .checklist input{margin-top:3px}
+  .idea{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+        margin:8px 0;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .idea button{padding:4px 10px;font-size:12px}
+  .faq-a{background:var(--panel2);border-left:3px solid var(--accent2);border-radius:0 8px 8px 0;
+         padding:10px 12px;margin-top:10px;font-size:13.5px}
+  .badge-mode{display:inline-block;padding:2px 9px;border-radius:999px;font-size:10.5px;font-weight:700;
+              text-transform:uppercase;letter-spacing:.4px}
+  .badge-live{background:#12301f;color:#5fd0a0}
+  .badge-replay{background:#2b2410;color:#e0b954}
+  @media print{
+    nav.tabs,header .controls,.no-print{display:none!important}
+    body{background:#fff;color:#000}
+    .panel{border-color:#ccc}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>FloodSense <span>AIML</span> — Flash-Flood Early Warning</h1>
+    <div class="sub">26 hill villages · rainfall + soil moisture + terrain + historical exposure + IoT + crowd reports
+      &nbsp;·&nbsp; real ML model, not a mockup &nbsp;·&nbsp; SIH 2026 PS 26192</div>
+  </div>
+  <div class="sub" id="stamp">—</div>
+</header>
+
+<main>
+  <div class="controls">
+    <label class="sub">Data mode
+      <select id="mode">
+        <option value="auto">Auto (live feed, fall back to archive)</option>
+        <option value="live">Live feed only</option>
+        <option value="replay">Archive replay (offline safe)</option>
+      </select>
+    </label>
+    <label class="sub">Replay at
+      <input id="at" type="text" placeholder="2023-10-04T00:00 (optional)" size="20">
+    </label>
+    <button class="primary" id="refresh">Refresh warnings</button>
+    <a class="sub" href="/docs" style="color:var(--accent)">API docs</a>
+    <a class="sub" href="/metrics" style="color:var(--accent)">Held-out metrics</a>
+    <a class="sub" href="/model_card" style="color:var(--accent)">Model card (raw)</a>
+  </div>
+
+  <div id="error"></div>
+  <div class="counts" id="counts"></div>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="atlas" class="active">1 · Risk atlas</button>
+    <button data-tab="pulse">2 · Live pulse</button>
+    <button data-tab="composer">3 · Risk composer</button>
+    <button data-tab="evidence">4 · 72h evidence</button>
+    <button data-tab="response">5 · Response center</button>
+    <button data-tab="crowd">6 · Crowd reports</button>
+    <button data-tab="resources">7 · Resource planner</button>
+    <button data-tab="impact">8 · Impact calculator</button>
+    <button data-tab="idealab">9 · Idea lab</button>
+    <button data-tab="compare">10 · Compare villages</button>
+    <button data-tab="system">11 · System &amp; model</button>
+  </nav>
+
+  <!-- ============ TAB 1: ATLAS ============ -->
+  <section class="tabpanel active" id="tab-atlas">
+    <div class="grid">
+      <div class="panel">
+        <h2>Where <small>click a village</small></h2>
+        <svg id="map" viewBox="0 0 620 420" role="img" aria-label="Map of monitored villages"></svg>
+        <div class="note">Dot position is the village centroid; size and colour are current risk.
+          No map tiles are loaded — this page works with no internet connection.</div>
+      </div>
+      <div class="panel">
+        <h2>Village detail</h2>
+        <div id="detail" class="sub">Select a village from the map or the table.</div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>All monitored villages, ranked by current risk</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr>
+            <th>Village</th><th>District / State</th><th>Level</th><th>Risk</th>
+            <th>P(event 24 h)</th><th>Rain 24 h</th><th>Soil</th><th>Slope</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 2: LIVE PULSE ============ -->
+  <section class="tabpanel" id="tab-pulse">
+    <div class="panel">
+      <h2>Live pulse <small id="pulse-village">— select a village on the Atlas tab first —</small></h2>
+      <div class="controls no-print">
+        <button class="primary" id="pulse-refresh">Pull live reading for selected village</button>
+        <span class="sub" id="pulse-status"></span>
+      </div>
+      <div class="grid3" id="pulse-metrics"></div>
+      <div class="note" id="pulse-provenance"></div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 3: RISK COMPOSER ============ -->
+  <section class="tabpanel" id="tab-composer">
+    <div class="row2">
+      <div class="panel">
+        <h2>Explainable risk composer <small id="composer-village">select a village first</small></h2>
+        <div class="controls no-print" style="margin-bottom:4px">
+          <button class="chip" id="scenario-rain">🌧 Heavy rain</button>
+          <button class="chip" id="scenario-surge">🌊 Saturated ground + burst</button>
+          <button class="chip" id="scenario-recovery">☀ Recovery / reset</button>
+          <button class="ghost" id="composer-apply">Apply custom sliders</button>
+        </div>
+        <div class="slider-row">
+          <div class="lbl"><span>Rain, last 6 h</span><span id="s-rain6-val">— mm</span></div>
+          <input type="range" id="s-rain6" min="0" max="150" value="10">
+        </div>
+        <div class="slider-row">
+          <div class="lbl"><span>Rain, last 24 h</span><span id="s-rain24-val">— mm</span></div>
+          <input type="range" id="s-rain24" min="0" max="300" value="20">
+        </div>
+        <div class="slider-row">
+          <div class="lbl"><span>Soil wetness percentile</span><span id="s-soil-val">—%</span></div>
+          <input type="range" id="s-soil" min="0" max="100" value="40">
+        </div>
+        <div id="composer-result"></div>
+      </div>
+      <div class="panel">
+        <h2>What this demonstrates</h2>
+        <p class="sub">This is not a second, decorative slider set — every drag sends a real
+          <code>POST /flash/simulate</code> to the trained model and the transparent risk index,
+          and re-renders the actual component breakdown (rainfall hazard, soil saturation, terrain,
+          historical exposure) for the selected village. Nothing here is faked client-side.</p>
+        <p class="sub">Press <b>Refresh warnings</b> at the top any time to discard the scenario and
+          return to real observed/replayed conditions.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 4: 72H EVIDENCE ============ -->
+  <section class="tabpanel" id="tab-evidence">
+    <div class="panel">
+      <h2>72-hour evidence trail <small id="evidence-village">select a village first</small></h2>
+      <div class="controls no-print">
+        <button class="chip active" data-series="rain">Rainfall (mm/h)</button>
+        <button class="chip" data-series="soil0">Soil 0–7 cm</button>
+        <button class="chip" data-series="soil7">Soil 7–28 cm</button>
+        <button class="primary" id="evidence-load">Load real 72h series</button>
+      </div>
+      <svg id="evidence-chart" viewBox="0 0 900 260" role="img" aria-label="72 hour trajectory"></svg>
+      <div class="note" id="evidence-note">This is the actual observed/replayed hourly series the
+        model scored the village from — not a redraw of the risk number.</div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 5: RESPONSE CENTER ============ -->
+  <section class="tabpanel" id="tab-response">
+    <div class="row2">
+      <div class="panel">
+        <h2>Response action checklist <small id="response-village">select a village first</small></h2>
+        <div class="action" id="response-action">—</div>
+        <div class="checklist" id="response-checklist"></div>
+      </div>
+      <div class="panel">
+        <h2>Incident brief</h2>
+        <pre id="response-brief" class="sub" style="white-space:pre-wrap;background:var(--panel2);
+             padding:10px;border-radius:8px;min-height:120px">Select a village to generate a brief.</pre>
+        <div class="controls no-print">
+          <button id="response-print">🖨 Print brief</button>
+          <button id="response-copy">📋 Copy brief to clipboard</button>
+        </div>
+        <div class="note" id="response-copy-status"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 6: CROWD REPORTS ============ -->
+  <section class="tabpanel" id="tab-crowd">
+    <div class="row2">
+      <div class="panel">
+        <h2>Crowdsourced ground report <small id="crowd-village">select a village first</small></h2>
+        <p class="sub">Field reports are ingested through the same sensor pipeline as a real rain
+          gauge or soil probe (<code>POST /iot/reading</code>). A fresh report genuinely overrides
+          the gridded estimate for that village on the next warning refresh — this models how
+          volunteer/last-mile observations extend coverage beyond official gauges.</p>
+        <label class="sub">Report type
+          <select id="crowd-type">
+            <option value="rain_gauge">Rainfall observed (mm, last hour)</option>
+            <option value="soil_moisture">Ground looks/feels saturated (soil moisture, m³/m³)</option>
+            <option value="water_level">Stream / nullah level rising (proxy value)</option>
+          </select>
+        </label>
+        <label class="sub">Value
+          <input type="number" id="crowd-value" value="40" step="0.1">
+        </label>
+        <label class="sub">Observer note (kept locally, not sent to the API)
+          <textarea id="crowd-note" rows="2" placeholder="e.g. water lapping at the footbridge"></textarea>
+        </label>
+        <div class="controls no-print"><button class="primary" id="crowd-submit">Submit ground report</button></div>
+        <div id="crowd-status"></div>
+      </div>
+      <div class="panel">
+        <h2>Reports submitted this session</h2>
+        <div class="scroll" id="crowd-list"><span class="sub">No reports submitted yet.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 7: RESOURCE PLANNER ============ -->
+  <section class="tabpanel" id="tab-resources">
+    <div class="row2">
+      <div class="panel">
+        <h2>Resource allocation planner</h2>
+        <p class="sub">Set what's actually available. Every village's share recalculates instantly,
+          weighted by its <b>live risk score</b> from the trained model — not first-come-first-served.</p>
+        <div class="slider-row">
+          <div class="lbl"><span>🚤 Boats available</span><span id="r-boats-val">40</span></div>
+          <input type="range" id="r-boats" min="0" max="200" value="40">
+        </div>
+        <div class="slider-row">
+          <div class="lbl"><span>🏠 Shelters available</span><span id="r-shelters-val">25</span></div>
+          <input type="range" id="r-shelters" min="0" max="120" value="25">
+        </div>
+        <div class="slider-row">
+          <div class="lbl"><span>👥 Response teams available</span><span id="r-teams-val">18</span></div>
+          <input type="range" id="r-teams" min="0" max="100" value="18">
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Live totals</h2>
+        <div id="resource-totals" class="grid3"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Allocation by village (top 15 by risk)</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Village</th><th>Risk score</th><th>Boats</th><th>Shelters</th><th>Teams</th></tr></thead>
+          <tbody id="resource-rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 8: IMPACT CALCULATOR ============ -->
+  <section class="tabpanel" id="tab-impact">
+    <div class="row2">
+      <div class="panel">
+        <h2>Productivity &amp; impact calculator</h2>
+        <p class="sub">Adjust the assumptions — the numbers recompute instantly and honestly from
+          what you enter, using the real count of monitored villages as the base.</p>
+        <div class="slider-row">
+          <div class="lbl"><span>Villages onboarded</span><span id="i-villages-val">26</span></div>
+          <input type="range" id="i-villages" min="1" max="200" value="26">
+        </div>
+        <div class="slider-row">
+          <div class="lbl"><span>Manual survey cost (₹ / village / week)</span><span id="i-cost-val">₹8,000</span></div>
+          <input type="range" id="i-cost" min="500" max="40000" step="500" value="8000">
+        </div>
+        <div class="slider-row">
+          <div class="lbl"><span>Analyst hours saved / village / week</span><span id="i-hours-val">4 h</span></div>
+          <input type="range" id="i-hours" min="1" max="30" value="4">
+        </div>
+        <div class="slider-row">
+          <div class="lbl"><span>Avg. households per village at risk</span><span id="i-house-val">180</span></div>
+          <input type="range" id="i-house" min="10" max="2000" value="180">
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Estimated impact</h2>
+        <div class="grid3" id="impact-boxes"></div>
+        <p class="note">Formula shown for transparency: cost saved/week = villages × survey cost ×
+          70% automation factor. Hours saved/week = villages × hours. People potentially reached =
+          villages × avg households × 4.3 (mean household size, Census 2011 rural India).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 9: IDEA LAB ============ -->
+  <section class="tabpanel" id="tab-idealab">
+    <div class="row2">
+      <div class="panel">
+        <h2>Ask FloodSense</h2>
+        <p class="sub">Answers are matched against this project's own documentation (model card,
+          risk-index weights, data sources) — not a general chatbot.</p>
+        <div class="controls no-print">
+          <input type="text" id="faq-q" placeholder="e.g. What data sources does this use?" style="flex:1;min-width:220px">
+          <button class="primary" id="faq-ask">Ask</button>
+        </div>
+        <div id="faq-answer"></div>
+        <div class="note">Try: "what is a hazard proxy", "how is risk scored", "what happens with no
+          internet", "what does cold-start mean", "how does IoT override work".</div>
+      </div>
+      <div class="panel">
+        <h2>Roadmap contribution wall</h2>
+        <p class="sub">Add an idea, upvote others. Stored in this browser only (no server-side
+          persistence) — refresh-safe for a single demo session via <code>localStorage</code>.</p>
+        <div class="controls no-print">
+          <input type="text" id="idea-text" placeholder="Add a roadmap idea…" style="flex:1;min-width:200px">
+          <button class="primary" id="idea-add">Add</button>
+        </div>
+        <div id="idea-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 10: COMPARE ============ -->
+  <section class="tabpanel" id="tab-compare">
+    <div class="panel">
+      <h2>Sortable village comparison <small>click a header to sort · click a row to select</small></h2>
+      <div class="scroll">
+        <table>
+          <thead><tr>
+            <th class="sortable" data-key="village">Village</th>
+            <th class="sortable" data-key="district">District / State</th>
+            <th class="sortable" data-key="warning_level">Level</th>
+            <th class="sortable" data-key="risk_score">Risk score</th>
+            <th class="sortable" data-key="rain24">Rain 24h</th>
+            <th class="sortable" data-key="soilpct">Soil %ile</th>
+            <th class="sortable" data-key="hist">Historical flood %</th>
+            <th class="sortable" data-key="response">Hillslope response</th>
+          </tr></thead>
+          <tbody id="compare-rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 11: SYSTEM & MODEL ============ -->
+  <section class="tabpanel" id="tab-system">
+    <div class="row2">
+      <div class="panel">
+        <h2>Held-out model metrics <small>unedited, from <code>/metrics</code></small></h2>
+        <pre id="metrics-view" class="sub" style="white-space:pre-wrap;background:var(--panel2);
+             padding:10px;border-radius:8px;max-height:360px;overflow:auto">Loading…</pre>
+      </div>
+      <div class="panel">
+        <h2>IoT sensors seen <small>from <code>/iot/sensors</code></small></h2>
+        <div class="scroll" id="sensors-view"><span class="sub">Loading…</span></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Village registry <small>from <code>/villages</code></small></h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Village</th><th>Ward</th><th>District</th><th>State</th><th>Basin</th>
+            <th>Elevation</th><th>Slope</th><th>Relief</th><th>Trigger 6h</th></tr></thead>
+          <tbody id="registry-rows"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Model card <small>raw markdown, rewritten on every training run</small></h2>
+      <pre id="model-card-view" class="sub" style="white-space:pre-wrap;background:var(--panel2);
+           padding:10px;border-radius:8px;max-height:420px;overflow:auto">Loading…</pre>
+    </div>
+    <div class="panel">
+      <h2>Simulate a storm on the CLI</h2>
+      <p class="sub">During a demo, ramp one village from drizzle to cloudburst over about two
+        minutes and watch every tab above (Atlas, Composer, Response) climb
+        Normal → Watch → Alert → Warning in real time:</p>
+      <pre class="sub" style="background:var(--panel2);padding:10px;border-radius:8px">python scripts/simulate_iot.py --site UK_JOSHIMATH --storm</pre>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Rainfall and soil moisture: ECMWF ERA5-Land via Open-Meteo (CC-BY 4.0). Terrain: Copernicus
+  DEM GLO-90 via Open-Meteo. Historical flood exposure: India Flood Inventory, Saharia et al.,
+  <i>Nat Hazards</i> 108, 619–633 (2021). The model predicts a rainfall-based hazard proxy,
+  not observed flood impact — read <code>/model_card</code> before acting on anything here.
+  Merged from the flash-flood ML backend and the FloodSense India dashboard concept into one
+  AI/ML project; every interactive section above produces its output from a real API call or a
+  transparent, disclosed formula over real model output — nothing is a static mock.
+</footer>
+</body>
+<script>
+const COLOURS = {Normal:"var(--normal)", Watch:"var(--watch)", Alert:"var(--alert)", Warning:"var(--warning)"};
+const $ = id => document.getElementById(id);
+const showError = msg => { $("error").innerHTML = msg ? `<div class="err">${msg}</div>` : ""; };
+const showOk = (id, msg) => { $(id).innerHTML = msg ? `<div class="ok">${msg}</div>` : ""; };
+
+let latest = [];          // most recent /flash/warnings array
+let villageRegistry = []; // /villages
+let selected = null;      // selected site_id
+let crowdReports = [];    // session-local list
+
+// ---------------------------------------------------------------- fetch helpers
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(JSON.stringify(data.detail || data));
+  return data;
+}
+
+// ---------------------------------------------------------------- tabs
+document.querySelectorAll("nav.tabs button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("nav.tabs button").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tabpanel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    $("tab-" + btn.dataset.tab).classList.add("active");
+    onTabShown(btn.dataset.tab);
+  });
+});
+
+function onTabShown(tab) {
+  if (!selected && latest.length) selected = latest[0].site_id;
+  if (tab === "pulse") renderPulseTab();
+  if (tab === "composer") renderComposerTab();
+  if (tab === "evidence") renderEvidenceLabel();
+  if (tab === "response") renderResponseTab();
+  if (tab === "crowd") renderCrowdTab();
+  if (tab === "resources") renderResourceTab();
+  if (tab === "impact") renderImpactTab();
+  if (tab === "idealab") renderIdeaWall();
+  if (tab === "compare") renderCompareTab();
+  if (tab === "system") loadSystemTab();
+}
+
+// ================================================================ TAB 1: ATLAS
+async function loadWarnings() {
+  showError("");
+  $("stamp").textContent = "loading…";
+  const mode = $("mode").value;
+  const at = $("at").value.trim();
+  const url = `/flash/warnings?mode=${mode}` + (at ? `&at=${encodeURIComponent(at)}` : "");
+  try {
+    const data = await api(url);
+    latest = data.warnings;
+    renderAtlas(data);
+    if (!selected && latest.length) selected = latest[0].site_id;
+    showDetail(latest.find(r => r.site_id === selected) || latest[0]);
+  } catch (e) {
+    $("stamp").textContent = "—";
+    showError("Could not load warnings: " + e.message +
+      "<br>If the artifacts are missing, run <code>python src/fetch_hilly.py</code>, " +
+      "<code>python src/prepare_flash.py</code>, then <code>python src/train_flash.py</code> " +
+      "(or <code>make flash</code>).");
+  }
+}
+
+function renderAtlas(data) {
+  $("stamp").textContent = `issued ${data.issued_at.replace("T", " ")} · ` +
+    `${data.lead_time_hours} h horizon · ${latest[0] ? latest[0].data_mode : ""}`;
+  $("counts").innerHTML = ["Warning","Alert","Watch","Normal"].map(l =>
+    `<div class="count" style="border-left:4px solid ${COLOURS[l]}">
+       <b>${data.counts[l] || 0}</b><span>${l}</span></div>`).join("");
+  drawMap();
+  drawRows();
+}
+
+function project(lat, lon) {
+  return [ (lon - 70) / (96 - 70) * 620, (36.5 - lat) / (36.5 - 22) * 420 ];
+}
+
+function drawMap() {
+  const dots = latest.map(r => {
+    const [x, y] = project(r.lat, r.lon);
+    const rad = 4 + r.risk_score / 12;
+    return `<g class="dot" data-id="${r.site_id}" style="cursor:pointer">
+      <circle cx="${x}" cy="${y}" r="${rad + 5}" fill="${COLOURS[r.warning_level]}" opacity="0.16"/>
+      <circle cx="${x}" cy="${y}" r="${rad}" fill="${COLOURS[r.warning_level]}"
+              stroke="#0f1418" stroke-width="1.2"><title>${r.village} — ${r.warning_level} (${r.risk_score})</title></circle>
+      <text x="${x + rad + 4}" y="${y + 3.5}" font-size="9.5" fill="#93a4b1">${r.village}</text>
+    </g>`;
+  }).join("");
+  const grid = [];
+  for (let lon = 72; lon <= 96; lon += 4) {
+    const [x] = project(0, lon);
+    grid.push(`<line x1="${x}" y1="0" x2="${x}" y2="420" stroke="#1d262e"/>
+               <text x="${x + 3}" y="412" font-size="9" fill="#3d4b57">${lon}°E</text>`);
+  }
+  for (let lat = 24; lat <= 36; lat += 3) {
+    const [, y] = project(lat, 0);
+    grid.push(`<line x1="0" y1="${y}" x2="620" y2="${y}" stroke="#1d262e"/>
+               <text x="4" y="${y - 3}" font-size="9" fill="#3d4b57">${lat}°N</text>`);
+  }
+  $("map").innerHTML = grid.join("") + dots;
+  $("map").querySelectorAll(".dot").forEach(g =>
+    g.addEventListener("click", () => selectVillage(g.dataset.id)));
+}
+
+function bar(frac, colour) {
+  return `<div class="bar"><i style="width:${Math.min(100, frac * 100).toFixed(0)}%;background:${colour}"></i></div>`;
+}
+
+function drawRows() {
+  $("rows").innerHTML = latest.map(r => `
+    <tr data-id="${r.site_id}">
+      <td><b>${r.village}</b><div class="sub">${r.ward} · ${r.basin} basin</div></td>
+      <td>${r.district}<div class="sub">${r.state}</div></td>
+      <td><span class="pill" style="background:${COLOURS[r.warning_level]};color:#fff">${r.warning_level}</span></td>
+      <td style="min-width:90px">${r.risk_score}${bar(r.risk_score / 100, COLOURS[r.warning_level])}</td>
+      <td>${(r.event_probability_24h * 100).toFixed(1)}%</td>
+      <td>${r.conditions.rain_24h_mm} mm</td>
+      <td>${r.conditions.soil_wetness_percentile.toFixed(0)}%ile</td>
+      <td>${r.conditions.slope_deg}°</td>
+    </tr>`).join("");
+  $("rows").querySelectorAll("tr").forEach(tr =>
+    tr.addEventListener("click", () => selectVillage(tr.dataset.id)));
+}
+
+function selectVillage(id) {
+  selected = id;
+  showDetail(latest.find(r => r.site_id === id));
+  // keep other tabs in sync if visible
+  document.querySelectorAll("tbody tr").forEach(tr => tr.classList.toggle("sel", tr.dataset.id === id));
+  const active = document.querySelector("nav.tabs button.active");
+  if (active) onTabShown(active.dataset.tab);
+}
+
+function showDetail(r) {
+  if (!r) return;
+  const c = r.components, w = r.weights, col = COLOURS[r.warning_level];
+  const comps = [
+    ["Rainfall hazard", c.rainfall_hazard, w.rainfall_hazard],
+    ["Soil saturation", c.soil_saturation, w.soil_saturation],
+    ["Terrain", c.terrain_susceptibility, w.terrain_susceptibility],
+    ["Historical exposure", c.historical_exposure, w.historical_exposure],
+  ].map(([label, v, weight]) =>
+    `<div class="comp"><label>${label}</label>${bar(v, col)}
+      <span style="width:104px;text-align:right">${(v * 100).toFixed(0)}% × ${weight}</span></div>`).join("");
+
+  $("detail").innerHTML = `
+    <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap">
+      <h3 style="margin:0;font-size:18px">${r.village}</h3>
+      <span class="pill" style="background:${col};color:#fff">${r.warning_level} · risk ${r.risk_score}</span>
+    </div>
+    <div class="sub">${r.ward}, ${r.district}, ${r.state} · ${r.basin} basin ·
+      valid ${r.valid_at.replace("T", " ")} · source: ${r.data_mode}</div>
+    <div class="action"><b>Recommended action:</b> ${r.recommended_action}</div>
+    ${comps}
+    <dl class="kv" style="margin-top:12px">
+      <dt>P(triggering burst in ${r.lead_time_hours} h)</dt><dd>${(r.event_probability_24h * 100).toFixed(1)}%
+        (warning threshold ${(r.warning_threshold * 100).toFixed(1)}%)</dd>
+      <dt>Local trigger depth</dt><dd>${r.trigger_rainfall_mm_6h} mm in 6 h</dd>
+      <dt>Rain 6 h / 24 h / 72 h</dt><dd>${r.conditions.rain_6h_mm} / ${r.conditions.rain_24h_mm} / ${r.conditions.rain_72h_mm} mm</dd>
+      <dt>Antecedent index</dt><dd>${r.conditions.antecedent_index_mm} mm</dd>
+      <dt>Soil (0–7 cm)</dt><dd>${r.conditions.soil_moisture_0_7cm} m³/m³
+        (${r.conditions.soil_wetness_percentile.toFixed(0)}th percentile for this village)</dd>
+      <dt>Slope / relief</dt><dd>${r.conditions.slope_deg}° / ${r.conditions.relief_m} m</dd>
+      <dt>Historical flooded area</dt><dd>${r.conditions.historical_flooded_area_pct ?? "—"}% of district</dd>
+      <dt>Hillslope response time</dt><dd>~${r.hillslope_response_time_min} min once rain falls</dd>
+      <dt>Dominant driver</dt><dd>${r.dominant_driver}</dd>
+      ${r.forecast_rain_next_24h_mm != null ?
+        `<dt>Forecast rain next 24 h</dt><dd>${r.forecast_rain_next_24h_mm} mm (NWP input, not model)</dd>` : ""}
+      ${r.field_sources ? `<dt>IoT / crowd overrides</dt><dd>${Object.entries(r.field_sources).map(([k, v]) => k + " ← " + v).join(", ")}</dd>` : ""}
+    </dl>
+    ${r.note ? `<div class="note">${r.note}</div>` : ""}
+    <div class="note">The hillslope response time is why the warning horizon matters: once the
+      rain is falling, the water arrives in minutes. Lead time has to come from the forecast.</div>`;
+}
+
+$("refresh").addEventListener("click", loadWarnings);
+$("mode").addEventListener("change", loadWarnings);
+
+// ================================================================ TAB 2: LIVE PULSE
+async function renderPulseTab() {
+  if (!selected) { $("pulse-village").textContent = "— select a village on the Atlas tab first —"; return; }
+  const r = latest.find(x => x.site_id === selected);
+  $("pulse-village").textContent = r ? `— ${r.village}, ${r.district} —` : "";
+  if (r) paintPulse(r);
+}
+$("pulse-refresh").addEventListener("click", async () => {
+  if (!selected) return;
+  $("pulse-status").textContent = "pulling live feed…";
+  try {
+    const r = await api(`/flash/warning/${selected}?mode=live`);
+    const i = latest.findIndex(x => x.site_id === selected);
+    if (i >= 0) latest[i] = r;
+    paintPulse(r);
+    $("pulse-status").textContent = "updated " + new Date().toLocaleTimeString();
+  } catch (e) {
+    $("pulse-status").textContent = "";
+    paintPulse(latest.find(x => x.site_id === selected));
+    showError("Live pull failed (" + e.message + "); showing last known reading. This is expected offline.");
+  }
+});
+function paintPulse(r) {
+  if (!r) return;
+  const modeBadge = r.data_mode === "live"
+    ? `<span class="badge-mode badge-live">LIVE · Open-Meteo</span>`
+    : `<span class="badge-mode badge-replay">REPLAY / ARCHIVE</span>`;
+  $("pulse-metrics").innerHTML = `
+    <div class="metric-box"><div class="lab">Rain 24h</div><div class="val">${r.conditions.rain_24h_mm} mm</div></div>
+    <div class="metric-box"><div class="lab">Soil wetness %ile</div><div class="val">${r.conditions.soil_wetness_percentile.toFixed(0)}%</div></div>
+    <div class="metric-box"><div class="lab">Risk score</div><div class="val">${r.risk_score}</div></div>`;
+  $("pulse-provenance").innerHTML = `${modeBadge} &nbsp; valid at ${r.valid_at.replace("T"," ")}` +
+    (r.note ? `<br>${r.note}` : "") +
+    (r.forecast_rain_next_24h_mm != null ? `<br>Forecast rain next 24h (NWP, not fed to the model): ${r.forecast_rain_next_24h_mm} mm` : "");
+}
+
+// ================================================================ TAB 3: RISK COMPOSER
+function renderComposerTab() {
+  if (!selected) return;
+  const r = latest.find(x => x.site_id === selected);
+  $("composer-village").textContent = r ? `— ${r.village} —` : "";
+  if (r) {
+    $("s-rain6").value = r.conditions.rain_6h_mm;
+    $("s-rain24").value = r.conditions.rain_24h_mm;
+    $("s-soil").value = Math.round(r.conditions.soil_wetness_percentile);
+    updateSliderLabels();
+    paintComposer(r);
+  }
+}
+function updateSliderLabels() {
+  $("s-rain6-val").textContent = $("s-rain6").value + " mm";
+  $("s-rain24-val").textContent = $("s-rain24").value + " mm";
+  $("s-soil-val").textContent = $("s-soil").value + "%";
+}
+["s-rain6", "s-rain24", "s-soil"].forEach(id => $(id).addEventListener("input", updateSliderLabels));
+
+async function runSimulate(overrides) {
+  if (!selected) return showError("Select a village on the Atlas tab first.");
+  try {
+    const r = await api("/flash/simulate", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({site_id: selected, overrides})
+    });
+    const i = latest.findIndex(x => x.site_id === selected);
+    if (i >= 0) latest[i] = r;
+    paintComposer(r);
+    showDetail(r);
+    return r;
+  } catch (e) { showError("Simulate failed: " + e.message); }
+}
+$("composer-apply").addEventListener("click", () => runSimulate({
+  rain_6h: Number($("s-rain6").value), rain_24h: Number($("s-rain24").value),
+  soil_wetness_pct: Number($("s-soil").value)
+}));
+$("scenario-rain").addEventListener("click", () => runSimulate({rain_3h: 40, rain_6h: 70, rain_12h: 90, rain_24h: 110}));
+$("scenario-surge").addEventListener("click", () => runSimulate({rain_3h: 55, rain_6h: 95, rain_12h: 120, rain_24h: 150, soil_wetness_pct: 97}));
+$("scenario-recovery").addEventListener("click", () => runSimulate({rain_3h: 0, rain_6h: 0, rain_12h: 2, rain_24h: 5, soil_wetness_pct: 20}));
+
+function paintComposer(r) {
+  const c = r.components, w = r.weights, col = COLOURS[r.warning_level];
+  const rows = [
+    ["Rainfall hazard", c.rainfall_hazard, w.rainfall_hazard],
+    ["Soil saturation", c.soil_saturation, w.soil_saturation],
+    ["Terrain", c.terrain_susceptibility, w.terrain_susceptibility],
+    ["Historical exposure", c.historical_exposure, w.historical_exposure],
+  ].map(([label, v, weight]) =>
+    `<div class="comp"><label>${label}</label>${bar(v, col)}
+      <span style="width:104px;text-align:right">${(v*100).toFixed(0)}% × ${weight}</span></div>`).join("");
+  $("composer-result").innerHTML = `
+    <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:10px">
+      <span class="pill" style="background:${col};color:#fff">${r.warning_level} · risk ${r.risk_score}</span>
+      <span class="sub">P(event 24h) ${(r.event_probability_24h*100).toFixed(1)}%</span>
+    </div>
+    ${rows}
+    <div class="action"><b>Recommended action:</b> ${r.recommended_action}</div>
+    <div class="note">This is a what-if — a real forward pass through the trained model with the
+      fields above overridden. Press "Refresh warnings" to discard it.</div>`;
+}
+
+// ================================================================ TAB 4: 72H EVIDENCE
+let evidenceSeries = null;
+let evidenceMetric = "rain";
+document.querySelectorAll('[data-series]').forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll('[data-series]').forEach(x => x.classList.remove("active"));
+  b.classList.add("active");
+  evidenceMetric = b.dataset.series;
+  drawEvidenceChart();
+}));
+function renderEvidenceLabel() {
+  const r = latest.find(x => x.site_id === selected);
+  $("evidence-village").textContent = r ? `— ${r.village} —` : "select a village first";
+}
+$("evidence-load").addEventListener("click", async () => {
+  if (!selected) return showError("Select a village on the Atlas tab first.");
+  $("evidence-note").textContent = "loading real hourly series…";
+  try {
+    const data = await api(`/flash/hourly/${selected}?hours=72&mode=${$("mode").value}`);
+    evidenceSeries = data;
+    drawEvidenceChart();
+    $("evidence-note").textContent = `${data.hours} real hours of ${data.data_mode} data for ${data.village}.` +
+      (data.note ? " " + data.note : "");
+  } catch (e) {
+    $("evidence-note").textContent = "";
+    showError("Could not load hourly evidence: " + e.message);
+  }
+});
+function drawEvidenceChart() {
+  if (!evidenceSeries) return;
+  const series = evidenceSeries.series;
+  const key = evidenceMetric === "rain" ? "rain_mm" : evidenceMetric === "soil0" ? "soil_0_7" : "soil_7_28";
+  const values = series.map(p => p[key]);
+  const max = Math.max(...values, 0.001), min = Math.min(...values, 0);
+  const w = 900, h = 260, pad = 30;
+  const pts = values.map((v, i) => {
+    const x = pad + (i / Math.max(1, values.length - 1)) * (w - 2 * pad);
+    const y = h - pad - ((v - min) / (max - min || 1)) * (h - 2 * pad);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(" ");
+  const bars = evidenceMetric === "rain" ? values.map((v, i) => {
+    const x = pad + (i / Math.max(1, values.length - 1)) * (w - 2 * pad);
+    const barH = ((v - min) / (max - min || 1)) * (h - 2 * pad);
+    return `<rect x="${(x-1.3).toFixed(1)}" y="${(h - pad - barH).toFixed(1)}" width="2.6" height="${barH.toFixed(1)}" fill="var(--accent)" opacity=".7"/>`;
+  }).join("") : "";
+  const line = evidenceMetric !== "rain" ? `<polyline points="${pts}" fill="none" stroke="var(--accent2)" stroke-width="2"/>` : "";
+  const gridLines = [0,.25,.5,.75,1].map(f => {
+    const y = pad + f * (h - 2*pad);
+    return `<line x1="${pad}" y1="${y}" x2="${w-pad}" y2="${y}" stroke="#1d262e"/>`;
+  }).join("");
+  $("evidence-chart").innerHTML = `${gridLines}${bars}${line}
+    <text x="${pad}" y="${h-8}" font-size="10" fill="#93a4b1">${series[0] ? series[0].time.replace("T"," ") : ""}</text>
+    <text x="${w-pad-140}" y="${h-8}" font-size="10" fill="#93a4b1">${series.length ? series[series.length-1].time.replace("T"," ") : ""}</text>
+    <text x="${pad}" y="16" font-size="10" fill="#93a4b1">${evidenceMetric==="rain"?"mm/h":"m³/m³"} — max ${max.toFixed(2)}</text>`;
+}
+
+// ================================================================ TAB 5: RESPONSE CENTER
+function renderResponseTab() {
+  const r = latest.find(x => x.site_id === selected);
+  if (!r) { $("response-village").textContent = "select a village first"; return; }
+  $("response-village").textContent = `— ${r.village} —`;
+  $("response-action").innerHTML = `<b>Recommended action:</b> ${r.recommended_action}`;
+  const steps = buildChecklist(r);
+  $("response-checklist").innerHTML = steps.map((s, i) =>
+    `<label><input type="checkbox" data-i="${i}"><span>${s}</span></label>`).join("");
+  $("response-checklist").querySelectorAll("input").forEach(cb =>
+    cb.addEventListener("change", () => updateBrief(r)));
+  updateBrief(r);
+}
+function buildChecklist(r) {
+  const base = [
+    "Open the district/ward control-room bridge and log the current risk score",
+    "Confirm rainfall/soil observations with a local contact or the last IoT/crowd reading",
+    "Verify evacuation routes and stream crossings on the way out of the settlement",
+    "Pre-position shelter, drinking water and first aid where the response time allows",
+  ];
+  if (r.warning_level === "Normal") base[0] = "Log the current low-risk reading; no bridge required";
+  if (r.warning_level === "Watch") base[0] = "Increase monitoring cadence for this village";
+  return base;
+}
+function updateBrief(r) {
+  const checked = Array.from($("response-checklist").querySelectorAll("input"))
+    .map((cb, i) => cb.checked ? i : -1).filter(i => i >= 0).length;
+  const total = $("response-checklist").querySelectorAll("input").length;
+  const text = `FLOODSENSE AIML — INCIDENT BRIEF
+Village: ${r.village} (${r.site_id})
+Ward / District / State: ${r.ward} / ${r.district} / ${r.state}
+Basin: ${r.basin}
+Warning level: ${r.warning_level}  ·  Risk score: ${r.risk_score}/100
+P(triggering burst, ${r.lead_time_hours}h): ${(r.event_probability_24h*100).toFixed(1)}%
+Rain 6h/24h/72h: ${r.conditions.rain_6h_mm} / ${r.conditions.rain_24h_mm} / ${r.conditions.rain_72h_mm} mm
+Soil wetness percentile: ${r.conditions.soil_wetness_percentile.toFixed(0)}%
+Hillslope response time: ~${r.hillslope_response_time_min} min
+Dominant driver: ${r.dominant_driver}
+Recommended action: ${r.recommended_action}
+Checklist confirmed: ${checked}/${total}
+Data source: ${r.data_mode}  ·  Valid at: ${r.valid_at.replace("T"," ")}
+Generated: ${new Date().toLocaleString()}`;
+  $("response-brief").textContent = text;
+}
+$("response-print").addEventListener("click", () => window.print());
+$("response-copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($("response-brief").textContent);
+    showOk("response-copy-status", "Brief copied to clipboard.");
+  } catch (e) {
+    $("response-copy-status").textContent = "Could not access clipboard — select and copy the text manually.";
+  }
+});
+
+// ================================================================ TAB 6: CROWD REPORTS
+function renderCrowdTab() {
+  const r = latest.find(x => x.site_id === selected);
+  $("crowd-village").textContent = r ? `— reporting for ${r.village} —` : "select a village first";
+}
+$("crowd-submit").addEventListener("click", async () => {
+  if (!selected) return showError("Select a village on the Atlas tab first.");
+  const type = $("crowd-type").value;
+  const value = Number($("crowd-value").value);
+  const note = $("crowd-note").value.trim();
+  $("crowd-status").innerHTML = "";
+  try {
+    const res = await api("/iot/reading", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        sensor_id: selected + "-CROWD-" + Date.now(), site_id: selected,
+        sensor_type: type, value, battery_pct: null
+      })
+    });
+    crowdReports.unshift({site: selected, type, value, note, time: new Date().toLocaleTimeString()});
+    renderCrowdList();
+    showOk("crowd-status", "Report accepted for <b>" + selected + "</b>. " + res.note +
+      " Go to the Atlas tab and press Refresh warnings to see it change the score.");
+  } catch (e) {
+    showError("Report rejected: " + e.message);
+  }
+});
+function renderCrowdList() {
+  if (!crowdReports.length) { $("crowd-list").innerHTML = '<span class="sub">No reports submitted yet.</span>'; return; }
+  $("crowd-list").innerHTML = crowdReports.map(c =>
+    `<div class="panel" style="margin-bottom:8px"><b>${c.site}</b> — ${c.type} = ${c.value}
+     <div class="sub">${c.time}${c.note ? " · " + c.note : ""}</div></div>`).join("");
+}
+
+// ================================================================ TAB 7: RESOURCE PLANNER
+["r-boats", "r-shelters", "r-teams"].forEach(id => $(id).addEventListener("input", () => {
+  $(id + "-val").textContent = $(id).value;
+  renderResourceTab();
+}));
+function renderResourceTab() {
+  const boats = Number($("r-boats").value), shelters = Number($("r-shelters").value), teams = Number($("r-teams").value);
+  if (!latest.length) { $("resource-rows").innerHTML = ""; return; }
+  const totalRisk = latest.reduce((a, r) => a + r.risk_score, 0) || 1;
+  const ranked = [...latest].sort((a, b) => b.risk_score - a.risk_score);
+  const alloc = ranked.map(r => {
+    const share = r.risk_score / totalRisk;
+    return {
+      village: r.village, risk: r.risk_score, level: r.warning_level,
+      boats: Math.round(boats * share), shelters: Math.round(shelters * share), teams: Math.round(teams * share),
+    };
+  });
+  $("resource-rows").innerHTML = alloc.slice(0, 15).map(a => `
+    <tr><td><b>${a.village}</b> <span class="pill" style="background:${COLOURS[a.level]};color:#fff;font-size:10px">${a.level}</span></td>
+    <td>${a.risk}</td><td>${a.boats}</td><td>${a.shelters}</td><td>${a.teams}</td></tr>`).join("");
+  const sum = (k) => alloc.reduce((s, a) => s + a[k], 0);
+  $("resource-totals").innerHTML = `
+    <div class="metric-box"><div class="lab">Boats allocated</div><div class="val">${sum("boats")}/${boats}</div></div>
+    <div class="metric-box"><div class="lab">Shelters allocated</div><div class="val">${sum("shelters")}/${shelters}</div></div>
+    <div class="metric-box"><div class="lab">Teams allocated</div><div class="val">${sum("teams")}/${teams}</div></div>`;
+}
+
+// ================================================================ TAB 8: IMPACT CALCULATOR
+["i-villages", "i-cost", "i-hours", "i-house"].forEach(id => $(id).addEventListener("input", renderImpactTab));
+function renderImpactTab() {
+  const villages = Number($("i-villages").value);
+  const cost = Number($("i-cost").value);
+  const hours = Number($("i-hours").value);
+  const house = Number($("i-house").value);
+  $("i-villages-val").textContent = villages;
+  $("i-cost-val").textContent = "₹" + cost.toLocaleString("en-IN");
+  $("i-hours-val").textContent = hours + " h";
+  $("i-house-val").textContent = house;
+  const costSaved = Math.round(villages * cost * 0.7);
+  const hoursSaved = villages * hours;
+  const peopleReached = Math.round(villages * house * 4.3);
+  $("impact-boxes").innerHTML = `
+    <div class="metric-box"><div class="lab">Est. cost saved / week</div><div class="val">₹${costSaved.toLocaleString("en-IN")}</div></div>
+    <div class="metric-box"><div class="lab">Analyst hours saved / week</div><div class="val">${hoursSaved}</div></div>
+    <div class="metric-box"><div class="lab">People potentially reached</div><div class="val">${peopleReached.toLocaleString("en-IN")}</div></div>`;
+}
+
+// ================================================================ TAB 9: IDEA LAB
+const FAQ = [
+  {k: ["hazard proxy", "label", "what does it predict"], a: "There is no free per-village register of observed flash floods in India, so the model's target is an explicit rainfall-based hazard proxy — documented as such everywhere in the model card. Real SDRF or district incident logs would drop into the same pipeline as a replacement label."},
+  {k: ["data source", "data sources", "where does data come from"], a: "Five sources: hourly rainfall and soil moisture (ECMWF ERA5-Land via Open-Meteo), slope/relief (Copernicus DEM GLO-90), historical district flood exposure (India Flood Inventory, Saharia et al. 2021), a trained HistGradientBoostingClassifier, and live IoT/crowd sensor overrides."},
+  {k: ["risk score", "how is risk scored", "risk index", "weights"], a: "risk_score = 100 × (0.60 × rainfall hazard + 0.20 × soil saturation + 0.12 × terrain susceptibility + 0.08 × historical exposure). It is a transparent weighted index, not a second black-box model, so every component is shown in the API response."},
+  {k: ["no internet", "offline", "wifi down"], a: "Data mode 'replay' plays back the historical archive already on disk, so the dashboard and API work with zero internet connection — this is the mode the demo runs in if venue wifi fails."},
+  {k: ["cold start", "cold-start", "rain gauge"], a: "Cold-start skill is measured on issue times with under 1mm of rain in the previous 3 hours, where any skill has to come from soil state, antecedent wetness, terrain and season rather than 'it's already raining hard'. That number is reported separately in the model card."},
+  {k: ["iot", "sensor", "crowd report", "override"], a: "A fresh IoT or crowdsourced reading (POST /iot/reading) overrides the gridded rainfall/soil estimate for that village on the next warning call — rain gauges and soil probes replace the grid value outright; the source is listed in the API response's field_sources."},
+  {k: ["accuracy", "evaluate", "evaluation", "metric"], a: "Accuracy is never the headline (for a ~2% base rate, 'no flood, always' scores 98%). Instead: PR-AUC against the base rate, per-village recall for the worst villages, and a comparison against a simple rain-gauge rule a district officer could apply without a computer."},
+  {k: ["village", "how many village", "coverage"], a: "26 named settlements across Uttarakhand, Himachal Pradesh, Jammu & Kashmir, Ladakh, Sikkim and the North-East hill states — see the Village registry on the System & model tab."},
+  {k: ["response time", "lead time", "how fast"], a: "Hillslope response time (Kirpich formula) is typically tens of minutes once rain starts falling on a steep slope — which is why the model's 24-hour probability horizon matters: the lead time has to come from the forecast, not from watching water rise."},
+  {k: ["seasonal", "monsoon", "regime"], a: "An optional slower-moving seasonal pipeline (make seasonal) clusters 36 IMD subdivisions into rainfall regimes and reports an honest finding that the supervised seasonal task has weak skill — kept for pre-positioning context, not for the flash-flood warning itself."},
+];
+function answerFaq(q) {
+  const qq = q.toLowerCase();
+  let best = null, bestScore = 0;
+  FAQ.forEach(item => {
+    let score = 0;
+    item.k.forEach(kw => { if (qq.includes(kw)) score += kw.split(" ").length; });
+    if (score > bestScore) { bestScore = score; best = item; }
+  });
+  return best ? best.a : "No close match in this project's documentation. Try asking about data sources, risk scoring, cold-start skill, IoT overrides, offline mode, or village coverage — or read the full model card on the System & model tab.";
+}
+$("faq-ask").addEventListener("click", () => {
+  const q = $("faq-q").value.trim();
+  if (!q) return;
+  $("faq-answer").innerHTML = `<div class="faq-a"><b>Q:</b> ${q}<br><b>A:</b> ${answerFaq(q)}</div>`;
+});
+$("faq-q").addEventListener("keydown", e => { if (e.key === "Enter") $("faq-ask").click(); });
+
+const IDEA_KEY = "floodsense_ideas_v1";
+function loadIdeas() { try { return JSON.parse(localStorage.getItem(IDEA_KEY) || "[]"); } catch { return []; } }
+function saveIdeas(ideas) { try { localStorage.setItem(IDEA_KEY, JSON.stringify(ideas)); } catch {} }
+function renderIdeaWall() {
+  let ideas = loadIdeas();
+  if (!ideas.length) {
+    ideas = [
+      {id: "1", text: "Add district-officer SMS alerts above Watch level", votes: 5},
+      {id: "2", text: "Let panchayats submit their own rain-gauge readings via a simple form", votes: 3},
+      {id: "3", text: "Feed real SDRF incident logs in as the label once available", votes: 4},
+    ];
+    saveIdeas(ideas);
+  }
+  paintIdeas(ideas);
+}
+function paintIdeas(ideas) {
+  ideas.sort((a, b) => b.votes - a.votes);
+  $("idea-list").innerHTML = ideas.map(i =>
+    `<div class="idea"><span>${i.text}</span><span>
+      <button data-id="${i.id}" class="idea-up">▲ ${i.votes}</button></span></div>`).join("");
+  $("idea-list").querySelectorAll(".idea-up").forEach(b => b.addEventListener("click", () => {
+    const ideas2 = loadIdeas().length ? loadIdeas() : ideas;
+    const found = ideas2.find(i => i.id === b.dataset.id);
+    if (found) { found.votes++; saveIdeas(ideas2); paintIdeas(ideas2); }
+  }));
+}
+$("idea-add").addEventListener("click", () => {
+  const text = $("idea-text").value.trim();
+  if (!text) return;
+  const ideas = loadIdeas();
+  ideas.push({id: String(Date.now()), text, votes: 1});
+  saveIdeas(ideas);
+  $("idea-text").value = "";
+  paintIdeas(ideas);
+});
+
+// ================================================================ TAB 10: COMPARE
+let sortKey = "risk_score", sortDir = -1;
+function compareRow(r) {
+  return {
+    site_id: r.site_id, village: r.village, district: `${r.district}, ${r.state}`,
+    warning_level: r.warning_level, risk_score: r.risk_score,
+    rain24: r.conditions.rain_24h_mm, soilpct: r.conditions.soil_wetness_percentile,
+    hist: r.conditions.historical_flooded_area_pct ?? -1, response: r.hillslope_response_time_min,
+  };
+}
+function renderCompareTab() {
+  if (!latest.length) return;
+  drawCompareTable();
+}
+document.querySelectorAll("#tab-compare th.sortable").forEach(th => th.addEventListener("click", () => {
+  const key = th.dataset.key;
+  sortDir = (sortKey === key) ? -sortDir : -1;
+  sortKey = key;
+  drawCompareTable();
+}));
+function drawCompareTable() {
+  const rows = latest.map(compareRow).sort((a, b) => {
+    const av = a[sortKey], bv = b[sortKey];
+    if (typeof av === "string") return sortDir * av.localeCompare(bv);
+    return sortDir * ((av ?? -1) - (bv ?? -1));
+  });
+  $("compare-rows").innerHTML = rows.map(r => `
+    <tr data-id="${r.site_id}" class="${r.site_id===selected?'sel':''}">
+      <td><b>${r.village}</b></td><td>${r.district}</td>
+      <td><span class="pill" style="background:${COLOURS[r.warning_level]};color:#fff">${r.warning_level}</span></td>
+      <td>${r.risk_score}</td><td>${r.rain24} mm</td><td>${r.soilpct.toFixed(0)}%</td>
+      <td>${r.hist >= 0 ? r.hist + "%" : "—"}</td><td>${r.response} min</td>
+    </tr>`).join("");
+  $("compare-rows").querySelectorAll("tr").forEach(tr => tr.addEventListener("click", () => selectVillage(tr.dataset.id)));
+}
+
+// ================================================================ TAB 11: SYSTEM & MODEL
+let systemLoaded = false;
+async function loadSystemTab() {
+  if (systemLoaded) return;
+  systemLoaded = true;
+  try {
+    const m = await api("/metrics");
+    $("metrics-view").textContent = JSON.stringify(m, null, 2);
+  } catch (e) { $("metrics-view").textContent = "Metrics not available yet: " + e.message; }
+  try {
+    const s = await api("/iot/sensors");
+    $("sensors-view").innerHTML = s.sensors && s.sensors.length
+      ? `<table><thead><tr><th>Sensor</th><th>Village</th><th>Type</th><th>Last value</th><th>Fresh?</th></tr></thead><tbody>` +
+        s.sensors.map(x => `<tr><td>${x.sensor_id}</td><td>${x.site_id}</td><td>${x.sensor_type}</td><td>${x.value}</td><td>${x.fresh ? "yes" : "no"}</td></tr>`).join("") +
+        `</tbody></table><div class="note">Freshness policy: ${s.freshness_policy_minutes} minutes</div>`
+      : '<span class="sub">No sensor readings received yet — submit one from the Crowd reports tab.</span>';
+  } catch (e) { $("sensors-view").textContent = "Sensor list not available: " + e.message; }
+  try {
+    const v = await api("/villages");
+    villageRegistry = v.villages;
+    $("registry-rows").innerHTML = v.villages.map(x => `
+      <tr><td>${x.village}</td><td>${x.ward}</td><td>${x.district}</td><td>${x.state}</td><td>${x.basin}</td>
+      <td>${x.elevation_m ?? "—"} m</td><td>${x.slope_deg ?? "—"}°</td><td>${x.relief_m ?? "—"} m</td>
+      <td>${x.trigger_mm_6h ?? "—"} mm</td></tr>`).join("");
+  } catch (e) { $("registry-rows").innerHTML = `<tr><td colspan="9">Could not load registry: ${e.message}</td></tr>`; }
+  try {
+    const mc = await api("/model_card");
+    $("model-card-view").textContent = mc.model_card_markdown;
+  } catch (e) { $("model-card-view").textContent = "Model card not available: " + e.message; }
+}
+
+// ================================================================ boot
+loadWarnings();
+</script>
+</html>

@@ -1,0 +1,26 @@
+# Generated data, models and plots — all reproducible via `make flash`.
+data/raw/hilly_hourly.csv.gz
+data/raw/site_terrain.csv
+data/raw/rainfall_india.csv
+data/processed/*.csv
+data/processed/*.gz
+data/iot/*.db
+models/*.joblib
+models/*.json
+outputs/*.png
+outputs/*.txt
+
+# The India Flood Inventory extract is real source data, not generated —
+# it ships with the repo and must NOT be ignored.
+!data/raw/district_flooded_area.csv
+
+# outputs/model_card.md is hand-written with an auto-updated metrics block;
+# it is tracked deliberately.
+
+__pycache__/
+*.pyc
+.pytest_cache/
+venv/
+.venv/
+*.egg-info/
+.DS_Store

@@ -1,0 +1,13 @@
+[project]
+name = "floodsense-aiml"
+version = "1.0.0"
+description = "FloodSense AIML — village-level flash-flood early warning for Indian hill districts, combining ERA5-Land rainfall and soil moisture, Copernicus DEM terrain, the India Flood Inventory, IoT sensors and crowdsourced ground reports, served through an 11-tab interactive control-room dashboard. SIH 2026 PS 26192. Merges the varun-ml ML backend with the FloodSense India dashboard concept into one project."
+requires-python = ">=3.10"
+license = { text = "MIT" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
